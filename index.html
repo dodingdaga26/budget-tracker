@@ -580,8 +580,17 @@ addEventListener("DOMContentLoaded", () => {
   const welcome = !saved && window.SERVER_URL;
   if (welcome) box.innerHTML = `<form style="width:min(340px,100%);display:flex;flex-direction:column;gap:10px"><h2>◈ Budget Tracker</h2>
     <input type="email" id="email" placeholder="Email" required><input type="password" id="pass" placeholder="Password, 8+ characters">
-    <button class="btn" value="login">Log in</button><button class="btn secondary" value="signup">Sign up</button><button class="btn secondary" value="forgot" formnovalidate>Forgot password</button><small id="lockmsg"></small></form>`;
+    <div id="extra" hidden style="display:none;flex-direction:column;gap:10px"><input type="password" id="confirm" placeholder="Type password again"><label><input type="checkbox" id="agree"> I agree that my email and records are stored by the app owner in Google Drive.</label></div>
+    <button class="btn" id="main" value="login">Log in</button><button type="button" class="btn secondary" id="swap">Create an account</button><button class="btn secondary" id="fp" value="forgot" formnovalidate>Forgot password</button><small>v3</small><small id="lockmsg"></small></form>`;
   document.body.append(box);
+  box.querySelector("#swap")?.addEventListener("click", () => {
+    const q = (i) => box.querySelector(i), up = q("#main").value === "login";
+    q("#main").value = up ? "signup" : "login";
+    q("#main").textContent = up ? "Sign up" : "Log in";
+    q("h2").textContent = up ? "Create your account" : "◈ Budget Tracker";
+    q("#swap").textContent = up ? "I already have an account" : "Create an account";
+    q("#extra").hidden = !up; q("#extra").style.display = up ? "flex" : "none"; q("#fp").hidden = up;
+  });
   const msg = (t) => (box.querySelector("#lockmsg").textContent = t);
   box.querySelector("#forgot")?.addEventListener("click", () => forgot(saved));
   box.querySelector("form").onsubmit = async (e) => {
@@ -590,6 +599,8 @@ addEventListener("DOMContentLoaded", () => {
       const mode = e.submitter?.value || "login", email = box.querySelector("#email").value.trim(), pw = box.querySelector("#pass").value;
       if (!email) return msg("Enter your email.");
       if (mode !== "forgot" && pw.length < 8) return msg("Use at least 8 characters.");
+      if (mode === "signup" && pw !== box.querySelector("#confirm").value) return msg("Passwords do not match.");
+      if (mode === "signup" && !box.querySelector("#agree").checked) return msg("Please tick the box to agree.");
       msg("Please wait...");
       vkey = await newKey();
       await rewrap(mode === "forgot" ? crypto.randomUUID() : pw);
@@ -726,8 +737,7 @@ function ruleForm() {
   box.innerHTML = `<form class="card" style="width:min(340px,100%);display:flex;flex-direction:column;gap:10px"><h2 class="title">Choose your budget rule</h2>
     <select name="r"><option value="50,30,20">50 / 30 / 20</option><option value="60,20,20">60 / 20 / 20</option><option value="70,20,10">70 / 20 / 10</option><option value="fixed">Fixed savings amount</option></select>
     <input name="fixed" type="number" min="0" placeholder="Savings per month (for Fixed only)"><small>Fixed: savings first, 50% for needs, the rest for wants.</small><button class="btn">Save</button></form>`;
-  document.body.append(box);
-  box.querySelector("form").onsubmit = (e) => {
+  document.body.append(box); const cur = window.curRule; if (cur?.fixed) { box.querySelector("select").value = "fixed"; box.querySelector('[name="fixed"]').value = cur.fixed; } else if (cur) box.querySelector("select").value = cur.p.join(","); box.querySelector("form").onsubmit = (e) => {
     e.preventDefault();
     const f = new FormData(e.target), v = f.get("r");
     if (v === "fixed" && !(Number(f.get("fixed")) > 0)) return alert("Enter the savings amount.");
@@ -789,7 +799,7 @@ setTimeout(sync, 1000);
       <main class="main">
         <header class="top">
           <div>
-            <div class="eyebrow">PERSONAL BUDGET</div>
+            <div class="eyebrow">PERSONAL BUDGET · v3</div>
             <h1 id="pagetitle">Dashboard</h1>
             <div class="muted" id="subtitle">Your money, organised.</div>
           </div>
@@ -897,7 +907,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
             "GoTyme",
             "GCash",
           ];
-        let state = { salary: [], expenses: [], flows: [], trips: [], medicine: [], debts: [], due: [], goals: [], trash: [], rule: [] }, page = "Dashboard",
+        let state = { salary: [], expenses: [], flows: [], trips: [], medicine: [], debts: [], due: [], goals: [], trash: [], rule: [], cards: [], banks: [] }, page = "Dashboard",
           editing = null,
           formType = "",
           yr = Math.max(2027, new Date().getFullYear()), mo = new Date().getFullYear() < 2027 ? 1 : new Date().getMonth() + 1;
@@ -922,17 +932,17 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         try {
           if (localStorage.getItem("elynDark") === "1") document.body.classList.add("dark");
         } catch (e) {}
-        const pages = [ "Dashboard", "Lifetime Budget",
+        const pages = [ "Dashboard", "AI Assistant", "Lifetime Budget",
           "Salary",
           "Expenses",
           "Budget",
           "Cash Flow",
-          "Bank Accounts", "Debts", "Savings",
+          "Bank Accounts", "Cards & Banks", "Debts", "Savings",
           "Reports",
           "Travel",
           "Medicine", "Goals", "Search", "Settings",
         ];
-        const icons = ["◫", "∞", "◈", "▤", "◉", "⇄", "▣", "₱", "◇", "▥", "✈", "✚", "◎", "⌕", "⚙"];
+        const icons = ["◫", "✦", "∞", "◈", "▤", "◉", "⇄", "▣", "▭", "₱", "◇", "▥", "✈", "✚", "◎", "⌕", "⚙"];
         // Fixed na savings kada buwan; 50% Needs; ang matitira ay Wants.
         const SAVE = 5000;
         function split(income) {
@@ -942,7 +952,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         }
         const ruleName = () => { const r = state.rule[0] || { p: [50, 30, 20] }; return r.fixed ? money(r.fixed) + " savings first" : r.p.join(" / "); };
         document.addEventListener("rule", (e) => { state.rule = [e.detail]; if (save()) render(); });
-        document.addEventListener("click", (e) => e.target.id === "rulebtn" && ruleForm());
+        document.addEventListener("click", (e) => e.target.id === "rulebtn" && ((window.curRule = state.rule[0]), ruleForm()));
         setTimeout(function first() { if (document.getElementById("lock") || !ready || (window.SERVER_URL && !(cfg()?.rev >= 0))) return setTimeout(first, 500); if (!state.rule.length) ruleForm(); }, 500);
         const splitAll = (list) => list.reduce((t, x) => { const p = split(num(x.first) + num(x.second)); return { save: t.save + p.save, need: t.need + p.need, want: t.want + p.want }; }, { save: 0, need: 0, want: 0 });
         function totals() {
@@ -1076,7 +1086,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         }
         function dashboard() {
           let t = totals();
-          return `${reminders()}${filters()}${insights()}<div class="grid section">${card("Monthly Income", t.income, "Salary cutoffs combined")}${card("Total Expenses", t.expense, "Needs + Wants")}${card("Savings Target", t.savings, "Target only, not yet saved money")}${card("Money Remaining", t.remaining, "Income minus expenses")}</div><div class="rows section"><section class="card"><h2 class="title">Budget overview · ${ruleName()}</h2>${bars()}</section><section class="card"><h2 class="title">Yearly income & expenses</h2>${miniChart()}</section></div><section class="card section"><h2 class="title">Recent activity</h2>${recent()}</section>${debtpanel()}`;
+          return `${reminders()}${filters()}${insights()}<div class="grid section">${card("Monthly Income", t.income, "Salary cutoffs combined")}${card("Total Expenses", t.expense, "Needs + Wants")}${card("Savings Target", t.savings, "Target only, not yet saved money")}${card("Money Remaining", t.remaining, "Income minus expenses")}</div><div class="rows section"><section class="card"><h2 class="title">Budget overview · ${ruleName()}</h2>${bars()}</section><section class="card"><h2 class="title">Yearly income & expenses</h2>${miniChart()}</section></div><section class="card section"><h2 class="title">Recent activity</h2>${recent()}</section>${state.cards.length ? cardpanel() : ""}${debtpanel()}`;
         }
         let xbase = null,
           xout = null,
@@ -1356,11 +1366,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           open.onerror = () => bad(open.error);
           open.onsuccess = () => { const q = run(open.result.transaction("files", mode).objectStore("files")); q.onsuccess = () => ok(q.result); q.onerror = () => bad(q.error); };
         });
-        function getExcel() {
-          const wb = XLSX.utils.book_new();
+        function getExcel() { try { const wb = XLSX.utils.book_new();
           for (const [name, rows] of Object.entries({ Salary: state.salary, Expenses: state.expenses, "Cash Flow": allflows(), Debts: state.debts, Goals: state.goals, Travel: state.trips, Medicine: state.medicine }))
             XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.map(({ id, auto, src, debt, trip, ...x }) => x)), name);
-          XLSX.writeFile(wb, "Budget_Backup_" + date() + ".xlsx");
+          XLSX.writeFile(wb, "Budget_Backup_" + date() + ".xlsx"); say("Excel downloaded. Check your Downloads folder."); } catch (e) { say("Could not make the Excel file: " + e.message); alert("Could not make the Excel file: " + e.message); }
         }
         document.addEventListener("click", (e) => {
           if (e.target.id === "xlchange") $("#xltemplate").click();
@@ -1431,7 +1440,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         }
         function apply(r) {
           rev = r.rev;
-          if (r.data) state = { debts: [], due: [], goals: [], trash: [], rule: [], ...JSON.parse(r.data), trash: [], rule: [] };
+          if (r.data) state = { debts: [], due: [], goals: [], trash: [], rule: [], cards: [], banks: [], ...JSON.parse(r.data), trash: [], rule: [], cards: [], banks: [] };
           render();
         }
         function pull() {
@@ -1469,7 +1478,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           for (let r = 1; sheet["A" + r]; r++) text += sheet["A" + r].v;
           const data = JSON.parse(text);
           if (!confirm("Restore this backup exactly? It will REPLACE the current records in the app.")) return;
-          state = { salary: [], expenses: [], flows: [], trips: [], medicine: [], debts: [], due: [], goals: [], ...data, trash: [], rule: [] };
+          state = { salary: [], expenses: [], flows: [], trips: [], medicine: [], debts: [], due: [], goals: [], ...data, trash: [], rule: [], cards: [], banks: [] };
           if (save()) { render(); alert("Backup restored."); }
         }
         function repairImport() {
@@ -1702,7 +1711,7 @@ const chat = [];
 function aisummary() {
   const t = totals(), ym = yr + "-" + String(mo).padStart(2, "0"), prev = new Date(Date.UTC(yr, mo - 2, 1)).toISOString().slice(0, 7);
   const by = (m) => state.expenses.filter((x) => String(x.date).startsWith(m)).reduce((o, x) => ((o[x.category] = (o[x.category] || 0) + num(x.amount)), o), {});
-  return JSON.stringify({ today: date(), selectedMonth: ym, salary: t.income, needsSpent: t.need, wantsSpent: t.want, spendingThisMonth: by(ym), spendingLastMonth: by(prev),
+  return JSON.stringify({ budgetRule: ruleName(), today: date(), selectedMonth: ym, salary: t.income, needsSpent: t.need, wantsSpent: t.want, spendingThisMonth: by(ym), spendingLastMonth: by(prev),
     availableMoney: accounts.reduce((v, a) => v + bankbalance(a), 0),
     debtsOwed: state.debts.filter((d) => owed(d) > 0).map((d) => ({ balance: owed(d), due: d.due || "" })),
     cardBills: Object.keys(cards).map((c) => ({ totalOwed: cardinfo(c).now, statementDue: cardinfo(c).bill, due: cardinfo(c).due })),
@@ -1816,7 +1825,7 @@ function actionButtons(type, id) {
               })),
           );
         }
-        const q = {}, hints = { goals: "Search: goal name or date", debts: "Search: name, note, date, amount, paid or unpaid",
+        const q = {}, hints = { cards: "Search card", banks: "Search bank", goals: "Search: goal name or date", debts: "Search: name, note, date, amount, paid or unpaid",
             salary: "Search: year, month or amount",
             expenses: "Search: description, category, date or amount",
             flows: "Search: description, account, date or amount",
@@ -1929,6 +1938,13 @@ function actionButtons(type, id) {
               ["Price / piece", (x) => money(x.price)],
             ],
           };
+          configs.cards = [
+            ["Card", (x) => esc(x.name)],
+            ["Limit", (x) => money(x.limit)],
+            ["Used", (x) => money(Math.max(0, -bankbalance(x.name)))],
+            ["Available", (x) => money(num(x.limit) + bankbalance(x.name))],
+          ];
+          configs.banks = [["Bank", (x) => esc(x.name)], ["Balance", (x) => money(bankbalance(x.name))]];
           configs.goals = [
             ["Goal", (x) => esc(x.name)],
             ["Target", (x) => money(x.target)],
@@ -1970,7 +1986,7 @@ function actionButtons(type, id) {
         }
         function budget() {
           let t = totals();
-          return `${filters()}<div class="grid section">${card("Needs budget", split(t.income).need, "Spent " + money(t.need))}${card("Wants budget", split(t.income).want, "Spent " + money(t.want))}${card("Savings / investment", t.savings, "Salary-based target")}${card("Remaining to spend", (t.income - split(t.income).save) - t.expense, "Needs + Wants budget left")}</div><div class="card section"><h2 class="title">Budget allocations</h2>${bars()}</div>`;
+          return `${filters()}<div class="grid section">${card("Needs budget", split(t.income).need, "Spent " + money(t.need))}${card("Wants budget", split(t.income).want, "Spent " + money(t.want))}${card("Savings / investment", t.savings, "Salary-based target")}${card("Remaining to spend", (t.income - split(t.income).save) - t.expense, "Needs + Wants budget left")}</div><button class="btn section" id="rulebtn">Change budget rule or fixed savings (now: ${ruleName()})</button><div class="card section"><h2 class="title">Budget allocations</h2>${bars()}</div>`;
         }
         function reports() {
           let t = totals(),
@@ -2001,7 +2017,15 @@ function actionButtons(type, id) {
         function settings() {
           return `<div class="card"><h2 class="title">Your data and backups</h2><p class="muted">Saved on this device first, then synced to your Google Drive once sync is set up. Export a JSON backup regularly.</p><div class="tools"><button class="btn" id="export">↓ Export JSON backup</button><label class="btn secondary" for="import" style="cursor:pointer">↑ Import JSON backup</label><input id="import" type="file" accept="application/json,.json" class="hide"><button class="btn danger" id="reset">Clear all data</button></div></div><div class="card section"><h2 class="title">Excel backup</h2><p class="muted">Downloads your records as an Excel file.</p><div class="tools"><button class="btn" id="xlpick">Download Excel</button><button class="btn secondary" id="rulebtn">Budget rule</button><button class="btn secondary" id="restorebak">Restore automatic backup</button><button class="btn" id="syncsetup">Sign up / Log in</button><button class="btn secondary" id="locknow">Lock now</button><button class="btn danger" id="revoke">Log out all devices</button></div></div><div class="card section"><h2 class="title">Included features</h2><p class="muted">Responsive interface · PHP currency · Salary cutoffs · Flexible budget rules · Expense categories · Bank balances · Cash Flow transfers · Travel · Medicine · Excel import and backup · Works offline</p></div>`;
         }
-        function render() {
+        const baseAccounts = accounts.length;
+        function lists() {
+          accounts.length = baseAccounts;
+          state.banks.forEach((b) => accounts.includes(b.name) || accounts.push(b.name));
+          for (const k in cards) delete cards[k];
+          state.cards.forEach((c) => { cards[c.name] = num(c.limit); cycles[c.name] = [num(c.day) || 1, num(c.grace) || 20]; });
+        }
+        const cardspage = () => `${generic("cards", "Credit Card", "Limit, nagamit at natitira. Pindutin ang Edit para baguhin ang limit.")}<div class="section"></div>${generic("banks", "Bank", "Magdagdag ng ibang bank o e-wallet.")}`;
+        function render() { lists();
           nav();
           $("#pagetitle").textContent = page;
           $("#subtitle").textContent =
@@ -2009,7 +2033,7 @@ function actionButtons(type, id) {
               ? "A clearer view of your financial life."
               : "Manage and review your personal finance records.";
           let out = {
-            Dashboard: dashboard, "AI Assistant": aipage, Goals: () => generic("goals", "Goal", "Savings goals"), Search: searchpage,  "Lifetime Budget": lifetime, Debts: () => generic("debts", "Debt", "Money you borrowed"),
+            Dashboard: dashboard, "Cards & Banks": cardspage, "AI Assistant": aipage, Goals: () => generic("goals", "Goal", "Savings goals"), Search: searchpage,  "Lifetime Budget": lifetime, Debts: () => generic("debts", "Debt", "Money you borrowed"),
             Salary: () => generic("salary", "Salary", "Monthly salary"),
             Expenses: () => generic("expenses", "Expense", "Daily expenses"),
             Budget: budget,
@@ -2072,7 +2096,7 @@ function actionButtons(type, id) {
                 if (
                   obj.format !== "FinanceTrackerPro" ||
                   !obj.data ||
-                  !Object.keys(state).every((k) => k === "debts" || k === "due" || k === "goals" || k === "trash" || k === "rule" || Array.isArray(obj.data[k]))
+                  !Object.keys(state).every((k) => k === "debts" || k === "due" || k === "goals" || k === "trash" || k === "rule" || k === "cards" || k === "banks" || Array.isArray(obj.data[k]))
                 )
                   throw Error("Incorrect backup format");
                 if (confirm("Replace all current data with this backup?")) {
@@ -2123,8 +2147,9 @@ function actionButtons(type, id) {
             ["amount", "Amount (₱)", "number"],
             ["into", "Money received in (optional)", "cash"],
           ],
-          goals: [
-            ["name", "Goal name", "text"],
+          cards: [["name", "Card name", "text"], ["limit", "Credit limit (₱)", "number"], ["day", "Statement day of month (1-28)", "number"], ["grace", "Days from statement to due date", "number"]],
+          banks: [["name", "Bank or e-wallet name", "text"]],
+          goals: [ ["name", "Goal name", "text"],
             ["target", "Target amount (₱)", "number"],
             ["saved", "Saved so far (₱)", "number"],
             ["by", "Target date (optional)", "date"],
@@ -2171,7 +2196,7 @@ function actionButtons(type, id) {
             input = `<input class="wide" name="${k}" type="${type}" value="${esc(val)}" ${type === "number" ? 'step="any"' : ""} ${["name", "date", "amount", "year", "month", "first", "second", "price", "budget"].includes(k) ? "required" : ""}>`;
           return `<label class="field">${label}${input}</label>`;
         }
-        function openForm(t, id, preset) {
+        function openForm(t, id, preset) { lists();
           formType = t;
           editing = id || null;
           let x = id ? state[t].find((v) => v.id === id) : null;
@@ -2191,7 +2216,7 @@ function actionButtons(type, id) {
             {
               salary: "salary",
               expenses: "expense",
-              flows: "cash flow", debts: "debt", goals: "goal",
+              flows: "cash flow", debts: "debt", goals: "goal", cards: "credit card", banks: "bank",
               trips: "trip",
               medicine: "medicine",
             }[t];
@@ -2267,6 +2292,12 @@ function actionButtons(type, id) {
             return;
           }
           if (formType === "trips" && r.back && r.back < r.date) return alert("Return date cannot be before the departure date.");
+          if (formType === "cards" || formType === "banks") {
+            r.name = r.name.trim();
+            const old = editing && state[formType].find((x) => x.id === editing);
+            if (old && old.name !== r.name) return alert("The name cannot be changed because records use it.");
+            if (!old && [...accounts, ...Object.keys(cards)].some((a) => a.toLowerCase() === r.name.toLowerCase())) return alert("That name already exists.");
+          }
           if (formType === "flows" && r.debt) {
             const d = state.debts.find((v) => v.id === r.debt);
             if (!r.from || r.to) return alert("For a debt payment, choose From account and leave To empty.");
